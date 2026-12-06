@@ -17,12 +17,13 @@ class Program
         double[] partCosts = new double[Capacity];
         string[] statuses = new string[Capacity];
         int count = 0, nextId = 1;
+        InitCategories();
         while (true)
         {
             Console.Clear();
-            Console.WriteLine("АВТОСЕРВІС — ЛР11. Замовлення на ремонт");
-            Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n0. Вихід");
-            int choice = ReadInt("Вибір: ", 0, 11);
+            Console.WriteLine("АВТОСЕРВІС — ЛР13. Замовлення на ремонт");
+            Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n0. Вихід");
+            int choice = ReadInt("Вибір: ", 0, 13);
             if (choice == 0) break;
             switch (choice)
             {
@@ -30,8 +31,12 @@ class Program
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
                 case 11: Legacy9(); break;
-                case 3: Search(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count, ReadInt("1 — марка, 2 — вартість робіт: ", 1, 2) == 2); break;
+                case 3: Search(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count, ReadInt("1 — текст, 2 — вартість робіт: ", 1, 2) == 2); break;
                 case 4: Edit(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
+                case 5: Delete(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count); break;
+                case 12: ShowStats(ids, workCodes, accepted, workCosts, partCosts, count); break;
+                case 13: DirectoryMenu(); break;
+                case 6: PrintGrid(BuildGrid(workCodes, accepted, workCosts, partCosts, count, ReadInt("Рік: ", 2000, 2100), ReadInt("1 — кількість, 2 — сума: ", 1, 2) == 2)); break;
                 case 7: SeedOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 8:
                     if (count == 0) { Console.WriteLine("Замовлень поки немає."); break; }
@@ -39,7 +44,7 @@ class Program
                     int month = ReadInt("Місяць (1–12): ", 1, 12);
                     PrintMonthlyTotals(workCodes, accepted, workCosts, partCosts, count, year, month);
                     break;
-                case 9: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №11."); break;
+                case 9: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №13."); break;
             }
             Console.Write("\nEnter — продовжити..."); Console.ReadLine();
         }
@@ -47,13 +52,14 @@ class Program
     static void AddOrder(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count, ref int nextId)
     {
         if (count >= ids.Length) { Console.WriteLine("Сховище заповнене (100 замовлень)."); return; }
-        string brand = ReadText("Марка автомобіля: ");
-        string plate = ReadText("Державний номер: ");
-        int code = ReadInt("Код виду робіт (1–5): ", 1, 5);
+        string brand = ReadChecked("Марка автомобіля: ", ValidName);
+        string plate = ReadChecked("Державний номер: ", ValidPlate);
+        int code = ChooseCategory();
+        if (code == 0) return;
         DateTime date = ReadDate("Дата прийому (дд.мм.рррр): ");
         double work = ReadDouble("Вартість робіт, грн: ", 0, 1000000);
         double part = ReadDouble("Вартість запчастин, грн: ", 0, 1000000);
-        string status = ReadText("Статус: ");
+        string status = ReadChecked("Статус: ", ValidName);
         Store(ids, brands, plates, codes, dates, works, parts, statuses, ref count, ref nextId, brand, plate, code, date, work, part, status);
         Console.WriteLine($"Додано замовлення №{ids[count - 1]}.");
     }
@@ -67,6 +73,7 @@ class Program
     static void SeedOrders(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count, ref int nextId)
     {
         if (ids.Length - count < 6) { Console.WriteLine("Недостатньо місця для шести записів."); return; }
+        for (int k = 1; k <= 4; k++) if (!IsActive(k)) { Console.WriteLine("Для тестових записів потрібні активні види 1–4."); return; }
         DateTime today = DateTime.Today;
         Store(ids, brands, plates, codes, dates, works, parts, statuses, ref count, ref nextId, "Toyota", "AO1234AA", 1, today, 1800, 950, "Прийнято");
         Store(ids, brands, plates, codes, dates, works, parts, statuses, ref count, ref nextId, "Skoda", "AO5678BB", 2, today, 2500, 4200, "В роботі");
@@ -79,8 +86,8 @@ class Program
     static void PrintOrders(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, int count)
     {
         if (count == 0) { Console.WriteLine("Замовлень поки немає."); return; }
-        Console.WriteLine($"{"№",4} {"Марка",-15} {"Держномер",-12} {"Код",4} {"Дата",-12} {"Роботи",10} {"Запчастини",11} {"Статус",-15}");
-        for (int i = 0; i < count; i++) Console.WriteLine($"{ids[i],4} {brands[i],-15} {plates[i],-12} {codes[i],4} {dates[i]:dd.MM.yyyy}   {works[i],10:F2} {parts[i],11:F2} {statuses[i],-15}");
+        Header();
+        for (int i = 0; i < count; i++) Row(ids, brands, plates, codes, dates, works, parts, statuses, i);
         Console.WriteLine($"Замовлень: {count}.");
         DateTime current = DateTime.Today;
         Console.WriteLine($"Підсумки за {current:MM.yyyy}:");
@@ -95,12 +102,12 @@ class Program
     static void PrintMonthlyTotals(int[] codes, DateTime[] dates, double[] works, double[] parts, int count, int year, int month)
     {
         double grand = 0;
-        for (int code = 1; code <= 5; code++) { double total = TotalForWorkType(codes, dates, works, parts, count, year, month, code); Console.WriteLine($"Вид робіт {code}: {total:F2} грн"); grand += total; }
+        for (int code = 1; code <= catCount; code++) { double total = TotalForWorkType(codes, dates, works, parts, count, year, month, code); Console.WriteLine($"{CategoryName(code)}: {total:F2} грн"); grand += total; }
         Console.WriteLine($"Разом: {grand:F2} грн.");
     }
     static string ReadText(string prompt)
     {
-        while (true) { Console.Write(prompt); string text = (Console.ReadLine() ?? "").Trim(); if (text.Length > 0 && text.Length <= 30) return text; Console.WriteLine("Введіть непорожній текст до 30 символів."); }
+        while (true) { Console.Write(prompt); string text = Normalize(Console.ReadLine()); if (text.Length > 0 && text.Length <= 60) return text; Console.WriteLine("Введіть непорожній текст до 60 символів."); }
     }
     static DateTime ReadDate(string prompt)
     {
@@ -112,7 +119,7 @@ class Program
     }
     static double ReadDouble(string prompt, double min, double max)
     {
-        while (true) { Console.Write(prompt); string input = (Console.ReadLine() ?? "").Trim().Replace(',', '.'); if (double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) && !double.IsInfinity(v) && v >= min && v <= max) return v; Console.WriteLine($"Введіть число від {min} до {max}."); }
+        while (true) { Console.Write(prompt); string input = Normalize(Console.ReadLine()).Replace(',', '.'); if (double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) && !double.IsInfinity(v) && v >= min && v <= max) return v; Console.WriteLine($"Введіть число від {min} до {max}."); }
     }
 
 
@@ -401,7 +408,7 @@ class Program
     {
         while (true)
         {
-            Console.Write(prompt); string input = (Console.ReadLine() ?? "").Trim().Replace(',', '.');
+            Console.Write(prompt); string input = Normalize(Console.ReadLine()).Replace(',', '.');
             if (double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) && !double.IsInfinity(v) && v >= min && v <= max) return v;
             Console.WriteLine($"Введіть число від {min} до {max}.");
         }
@@ -414,15 +421,15 @@ class Program
         for (int i = 0; i < count; i++) if (ids[i] == id) return i;
         return -1;
     }
-    static void Header() => Console.WriteLine("№ | Марка | Номер | Вид | Дата | Роботи | Запчастини | Статус");
+    static void Header() => Console.WriteLine($"{"№",4} | {Fit("Марка",15)} | {Fit("Номер",15)} | {Fit("Вид",20)} | {Fit("Дата",10)} | {"Роботи",10} | {"Запчастини",11} | {Fit("Статус",15)}");
     static void Row(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, int i)
     {
-        Console.WriteLine($"{ids[i]} | {brands[i]} | {plates[i]} | {codes[i]} | {dates[i]:dd.MM.yyyy} | {works[i]:F2} | {parts[i]:F2} | {statuses[i]}");
+        Console.WriteLine($"{ids[i],4} | {Fit(brands[i],15)} | {Fit(plates[i],15)} | {Fit(CategoryName(codes[i]),20)} | {dates[i]:dd.MM.yyyy} | {works[i],10:F2} | {parts[i],11:F2} | {Fit(statuses[i],15)}");
     }
     // Виводимо всі збіги, заголовок лише за наявності результату.
     static void Search(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, int count, bool range)
     {
-        string query = "";
+        string query = ""; bool prefix = false;
         double from = 0, to = 0;
         if (range)
         {
@@ -430,13 +437,22 @@ class Program
             to = ReadDouble("До: ", 0, 1000000);
             if (from > to) { Console.WriteLine("Нижня межа більша за верхню."); return; }
         }
-        else query = ReadText("Частина марки: ");
+        else { Console.Write("Текст для пошуку: "); query = Normalize(Console.ReadLine()); if (query.Length == 0) { Console.WriteLine("Порожній запит."); return; } prefix = ReadInt("1 — будь-де, 2 — з початку: ", 1, 2) == 2; }
         int found = 0;
         for (int i = 0; i < count; i++)
         {
-            if (!(range ? works[i] >= from && works[i] <= to : brands[i].Contains(query))) continue;
+            string fields = "";
+            if (!range)
+            {
+                if (Matches(brands[i], query, prefix)) fields += "марка; ";
+                if (Matches(plates[i], query, prefix)) fields += "номер; ";
+                if (Matches(CategoryName(codes[i]), query, prefix)) fields += "вид робіт; ";
+                if (Matches(statuses[i], query, prefix)) fields += "статус; ";
+            }
+            if (!(range ? works[i] >= from && works[i] <= to : fields.Length > 0)) continue;
             if (found == 0) Header();
             Row(ids, brands, plates, codes, dates, works, parts, statuses, i); found++;
+            if (!range) Console.WriteLine("Збіг: " + fields);
         }
         Console.WriteLine(found == 0 ? "Збігів немає." : $"Знайдено: {found}");
     }
@@ -447,7 +463,7 @@ class Program
         while (true)
         {
             Console.Write($"{label} [{old}]: ");
-            string value = (Console.ReadLine() ?? "").Trim();
+            string value = Normalize(Console.ReadLine());
             if (value == "") return old;
             if (valid(value)) return value;
             Console.WriteLine("Некоректне значення.");
@@ -459,13 +475,203 @@ class Program
     {
         int i = FindIndexById(ids, count, ReadInt("Номер: ", 1, int.MaxValue));
         if (i < 0) { Console.WriteLine("Запису немає."); return; }
-        brands[i] = Optional("Марка", brands[i], x => x.Length <= 30);
-        plates[i] = Optional("Держномер", plates[i], x => x.Length <= 30);
-        codes[i] = int.Parse(Optional("Код виду робіт", codes[i].ToString(), x => int.TryParse(x, out int v) && v >= 1 && v <= 5));
+        brands[i] = Optional("Марка", brands[i], ValidName);
+        plates[i] = Optional("Держномер", plates[i], ValidPlate);
+        codes[i] = int.Parse(Optional("Код виду робіт", codes[i].ToString(), x => int.TryParse(x, out int v) && IsActive(v)));
         dates[i] = DateTime.ParseExact(Optional("Дата", dates[i].ToString("dd.MM.yyyy"), x => DateTime.TryParseExact(x, "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime d) && d.Year >= 2000 && d <= DateTime.Today), "dd.MM.yyyy", CultureInfo.InvariantCulture);
         works[i] = EditMoney("Роботи", works[i]);
         parts[i] = EditMoney("Запчастини", parts[i]);
-        statuses[i] = Optional("Статус", statuses[i], x => x.Length <= 30);
+        statuses[i] = Optional("Статус", statuses[i], ValidName);
         Console.WriteLine("Запис змінено.");
     }
+
+    // Зсув усіх полів синхронно; nextId не змінюємо.
+    static void Delete(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count)
+    {
+        int index = FindIndexById(ids, count, ReadInt("Номер: ", 1, int.MaxValue));
+        if (index < 0) { Console.WriteLine("Запису немає."); return; }
+        if (ReadInt("Видалити? 1 — так, 0 — ні: ", 0, 1) == 0) return;
+        for (int i = index; i < count - 1; i++)
+        {
+            ids[i] = ids[i+1]; brands[i] = brands[i+1]; plates[i] = plates[i+1]; codes[i] = codes[i+1];
+            dates[i] = dates[i+1]; works[i] = works[i+1]; parts[i] = parts[i+1]; statuses[i] = statuses[i+1];
+        }
+        count--;
+        ids[count] = codes[count] = 0; brands[count] = plates[count] = statuses[count] = "";
+        dates[count] = default; works[count] = parts[count] = 0;
+        Console.WriteLine("Видалено.");
+    }
+
+    static void OrderStats(int[] ids, int[] codes, DateTime[] dates, double[] works, double[] parts, int count, int year, int month, out int number, out double[] totals, out double min, out double max, out int minId, out int maxId, out double mean)
+    {
+        number = count; totals = new double[21]; min = max = mean = 0; minId = maxId = 0;
+        if (count == 0) return;
+        min = max = works[0]; minId = maxId = ids[0];
+        // Один прохід: суми за місяць і статистика вартості робіт.
+        for (int i = 0; i < count; i++)
+        {
+            if (dates[i].Year == year && dates[i].Month == month && codes[i] >= 1 && codes[i] <= 20) totals[codes[i]] += works[i] + parts[i];
+            if (works[i] < min) { min = works[i]; minId = ids[i]; }
+            if (works[i] > max) { max = works[i]; maxId = ids[i]; }
+            mean += works[i];
+        }
+        mean /= count;
+    }
+    static void ShowStats(int[] ids, int[] codes, DateTime[] dates, double[] works, double[] parts, int count)
+    {
+        if (count == 0) { Console.WriteLine("Замовлень немає."); return; }
+        int year = ReadInt("Рік: ", 2000, 2100), month = ReadInt("Місяць: ", 1, 12);
+        OrderStats(ids, codes, dates, works, parts, count, year, month, out int n, out double[] totals, out double min, out double max, out int minId, out int maxId, out double mean);
+        Console.WriteLine($"Кількість: {n}; мінімум: {min:F2} (№{minId}); максимум: {max:F2} (№{maxId}); середнє: {mean:F2}");
+        for (int i = 1; i <= catCount; i++) Console.WriteLine($"{CategoryName(i)}: {totals[i]:F2} грн");
+    }
+
+    const int CatCapacity = 20;
+    static int[] catIds = new int[CatCapacity];
+    static string[] catNames = new string[CatCapacity];
+    static bool[] catActive = new bool[CatCapacity];
+    static int catCount = 0, nextCatId = 1;
+    // Назва унікальна незалежно від регістру.
+    static void AddCategory(string name)
+    {
+        for (int i = 0; i < catCount; i++)
+            if (string.Equals(catNames[i], name, StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("Назва вже існує."); return; }
+        if (catCount == CatCapacity) { Console.WriteLine("Довідник заповнений."); return; }
+        catIds[catCount] = nextCatId++; catNames[catCount] = name; catActive[catCount] = true; catCount++;
+    }
+    static void PrintCategories(bool activeOnly)
+    {
+        int shown = 0;
+        for (int i = 0; i < catCount; i++)
+            if (!activeOnly || catActive[i]) { Console.WriteLine($"{catIds[i]}: {catNames[i]} — {(catActive[i] ? "активний" : "вимкнений")}"); shown++; }
+        if (shown == 0) Console.WriteLine("Немає позицій.");
+    }
+    static void DirectoryMenu()
+    {
+        while (true)
+        {
+            int choice = ReadInt("1 — перегляд, 2 — додати, 3 — вимкнути, 0 — назад: ", 0, 3);
+            if (choice == 0) return;
+            if (choice == 1) PrintCategories(false);
+            if (choice == 2) AddCategory(ReadChecked("Назва: ", ValidName));
+            if (choice == 3) DisableCategory();
+        }
+    }
+    static void InitCategories()
+    {
+        AddCategory("Діагностика"); AddCategory("Ремонт двигуна"); AddCategory("Ходова частина"); AddCategory("Електрика"); AddCategory("ТО");
+    }
+
+    static void DisableCategory()
+    {
+        PrintCategories(false);
+        int i = FindIndexById(catIds, catCount, ReadInt("Код: ", 1, int.MaxValue));
+        if (i < 0) { Console.WriteLine("Позиції немає."); return; }
+        catActive[i] = false;
+        Console.WriteLine("Позицію вимкнено.");
+    }
+
+    static string CategoryName(int id)
+    {
+        int i = FindIndexById(catIds, catCount, id);
+        return i < 0 ? "(невідома)" : catNames[i];
+    }
+    static bool IsActive(int id)
+    {
+        int i = FindIndexById(catIds, catCount, id);
+        return i >= 0 && catActive[i];
+    }
+    static int ChooseCategory()
+    {
+        PrintCategories(true);
+        while (true)
+        {
+            int id = ReadInt("Код активного виду (0 — скасувати): ", 0, int.MaxValue);
+            if (id == 0 || IsActive(id)) return id;
+            Console.WriteLine("Виберіть активний вид.");
+        }
+    }
+
+    // Рядки — види робіт, стовпці — місяці вибраного року.
+    static double[,] BuildGrid(int[] codes, DateTime[] dates, double[] works, double[] parts, int count, int year, bool sumMode)
+    {
+        double[,] grid = new double[catCount, 12];
+        for (int i = 0; i < count; i++)
+        {
+            int row = FindIndexById(catIds, catCount, codes[i]);
+            if (row >= 0 && dates[i].Year == year) grid[row, dates[i].Month - 1] += sumMode ? works[i] + parts[i] : 1;
+        }
+        return grid;
+    }
+    // Підсумки рядків і стовпців обчислюються незалежно.
+    static void PrintGrid(double[,] grid)
+    {
+        if (grid.GetLength(0) == 0) { Console.WriteLine("Довідник порожній."); return; }
+        Console.Write("Вид робіт                     ");
+        for (int j = 0; j < 12; j++) Console.Write($"{j+1,12}");
+        Console.WriteLine($"{"Разом",12}");
+        double rowGrand = 0, colGrand = 0;
+        for (int i = 0; i < grid.GetLength(0); i++)
+        {
+            double rowTotal = 0;
+            Console.Write($"{Fit(catNames[i],30)}");
+            for (int j = 0; j < 12; j++) { Console.Write($"{grid[i,j],12:F2}"); rowTotal += grid[i,j]; }
+            Console.WriteLine($"{rowTotal,12:F2}"); rowGrand += rowTotal;
+        }
+        Console.Write($"{"Разом",-30}");
+        for (int j = 0; j < 12; j++)
+        {
+            double colTotal = 0;
+            for (int i = 0; i < grid.GetLength(0); i++) colTotal += grid[i,j];
+            Console.Write($"{colTotal,12:F2}"); colGrand += colTotal;
+        }
+        Console.WriteLine($"{colGrand,12:F2}");
+        Console.WriteLine($"Рядки: {rowGrand:F2}; стовпці: {colGrand:F2}; збіг: {(Math.Abs(rowGrand-colGrand) < 0.000001 ? "так" : "ні")}");
+    }
+    // Нормалізація пробілів перед збереженням і пошуком.
+    static string Normalize(string input)
+    {
+        string result = (input ?? "").Trim();
+        while (result.Contains("  ")) result = result.Replace("  ", " ");
+        return result;
+    }
+
+    // Назва має містити принаймні дві літери.
+    static bool ValidName(string value)
+    {
+        int letters = 0;
+        foreach (char c in value)
+        {
+            if (char.IsLetter(c)) letters++;
+            else if (c != ' ' && c != '-' && c != '\'' && c != '’') return false;
+        }
+        return letters >= 2 && value.Length <= 60;
+    }
+    static bool ValidPlate(string value)
+    {
+        if (value.Length < 2 || value.Length > 15) return false;
+        foreach (char c in value) if (!char.IsLetterOrDigit(c) && c != ' ' && c != '-') return false;
+        return true;
+    }
+    static string ReadChecked(string prompt, Func<string, bool> valid)
+    {
+        while (true)
+        {
+            string value = ReadText(prompt);
+            if (valid(value)) return value;
+            Console.WriteLine("Некоректні символи або довжина.");
+        }
+    }
+
+    // Ширина є максимальною і мінімальною одночасно.
+    static string Fit(string value, int width)
+    {
+        return value.Length <= width ? value.PadRight(width) : value.Substring(0, width - 1) + "…";
+    }
+
+    static bool Matches(string value, string query, bool prefix)
+    {
+        return prefix ? value.StartsWith(query, StringComparison.OrdinalIgnoreCase) : value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
 }
