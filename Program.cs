@@ -24,8 +24,10 @@ class Program
         {
             Console.Clear();
             Console.WriteLine("АВТОСЕРВІС — ЛР14. Замовлення на ремонт");
-            Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n0. Вихід");
-            int choice = ReadInt("Вибір: ", 0, 14);
+            Console.WriteLine("Роль: " + roles[currentUser]);
+            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
+            else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n8. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
+            int choice = ReadInt("Вибір: ", 0, 16);
             if (choice == 0) break;
             switch (choice)
             {
@@ -39,6 +41,8 @@ class Program
                 case 12: ShowStats(ids, workCodes, accepted, workCosts, partCosts, count); break;
                 case 13: DirectoryMenu(); break;
                 case 14: EncodingDemo(); break;
+                case 15: ChangePassword(); break;
+                case 16: currentUser = -1; if (!Authenticate()) return; break;
                 case 6: PrintGrid(BuildGrid(workCodes, accepted, workCosts, partCosts, count, ReadInt("Рік: ", 2000, 2100), ReadInt("1 — кількість, 2 — сума: ", 1, 2) == 2)); break;
                 case 7: SeedOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 8:
@@ -54,6 +58,7 @@ class Program
     }
     static void AddOrder(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count, ref int nextId)
     {
+        if (!RequireAdmin()) return;
         if (count >= ids.Length) { Console.WriteLine("Сховище заповнене (100 замовлень)."); return; }
         string brand = ReadChecked("Марка автомобіля: ", ValidName);
         string plate = ReadChecked("Державний номер: ", ValidPlate);
@@ -75,6 +80,7 @@ class Program
     }
     static void SeedOrders(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count, ref int nextId)
     {
+        if (!RequireAdmin()) return;
         if (ids.Length - count < 6) { Console.WriteLine("Недостатньо місця для шести записів."); return; }
         for (int k = 1; k <= 4; k++) if (!IsActive(k)) { Console.WriteLine("Для тестових записів потрібні активні види 1–4."); return; }
         DateTime today = DateTime.Today;
@@ -133,6 +139,7 @@ class Program
 
     static void Legacy8()
     {
+        if (!RequireAdmin()) return;
         Console.OutputEncoding = Encoding.UTF8;
         bool running = true;
 
@@ -330,6 +337,7 @@ class Program
     const int Capacity9 = 100;
     static void Legacy9()
     {
+        if (!RequireAdmin()) return;
         Console.OutputEncoding = Encoding.UTF8;
         double[] costs = new double[Capacity9];
         int count = 0;
@@ -476,6 +484,7 @@ class Program
     static double EditMoney(string label, double old) => double.Parse(Optional(label, old.ToString(CultureInfo.InvariantCulture), ValidMoney).Replace(',', '.'), CultureInfo.InvariantCulture);
     static void Edit(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, int count)
     {
+        if (!RequireAdmin()) return;
         int i = FindIndexById(ids, count, ReadInt("Номер: ", 1, int.MaxValue));
         if (i < 0) { Console.WriteLine("Запису немає."); return; }
         brands[i] = Optional("Марка", brands[i], ValidName);
@@ -491,6 +500,7 @@ class Program
     // Зсув усіх полів синхронно; nextId не змінюємо.
     static void Delete(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count)
     {
+        if (!RequireAdmin()) return;
         int index = FindIndexById(ids, count, ReadInt("Номер: ", 1, int.MaxValue));
         if (index < 0) { Console.WriteLine("Запису немає."); return; }
         if (ReadInt("Видалити? 1 — так, 0 — ні: ", 0, 1) == 0) return;
@@ -537,6 +547,7 @@ class Program
     // Назва унікальна незалежно від регістру.
     static void AddCategory(string name)
     {
+        if (userCount > 0 && !RequireAdmin()) return;
         for (int i = 0; i < catCount; i++)
             if (string.Equals(catNames[i], name, StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("Назва вже існує."); return; }
         if (catCount == CatCapacity) { Console.WriteLine("Довідник заповнений."); return; }
@@ -551,6 +562,7 @@ class Program
     }
     static void DirectoryMenu()
     {
+        if (!RequireAdmin()) return;
         while (true)
         {
             int choice = ReadInt("1 — перегляд, 2 — додати, 3 — вимкнути, 0 — назад: ", 0, 3);
@@ -567,6 +579,7 @@ class Program
 
     static void DisableCategory()
     {
+        if (!RequireAdmin()) return;
         PrintCategories(false);
         int i = FindIndexById(catIds, catCount, ReadInt("Код: ", 1, int.MaxValue));
         if (i < 0) { Console.WriteLine("Позиції немає."); return; }
@@ -763,6 +776,21 @@ class Program
             if (choice == 2) Register(); else currentUser = Login();
         }
         return true;
+    }
+
+    static bool IsAdmin() => currentUser >= 0 && userActive[currentUser] && roles[currentUser] == "адміністратор";
+    static bool RequireAdmin()
+    {
+        if (IsAdmin()) return true;
+        Console.WriteLine("Доступ заборонено."); return false;
+    }
+    static void ChangePassword()
+    {
+        if (currentUser < 0 || !userActive[currentUser]) return;
+        if (PasswordHash(ReadPassword("Поточний пароль: ")) != hashes[currentUser]) { Console.WriteLine("Неправильний пароль."); return; }
+        string first = ReadPassword("Новий пароль: "), second = ReadPassword("Повторіть: ");
+        if (first.Length < 4 || first != second) { Console.WriteLine("Паролі не збігаються або закороткі."); return; }
+        hashes[currentUser] = PasswordHash(first); Console.WriteLine("Пароль змінено.");
     }
 
 }
