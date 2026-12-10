@@ -729,4 +729,21 @@ class Program
         StoreUser("admin", "Адміністратор", password, "адміністратор");
     }
 
+    static bool ValidLogin(string login)
+    {
+        if (login.Length < 3 || login.Length > 20) return false;
+        foreach (char c in login) if (!char.IsLetterOrDigit(c) && c != '_' && c != '-') return false;
+        return true;
+    }
+    static bool Register()
+    {
+        if (userCount >= UserCapacity) { Console.WriteLine("Сховище заповнене."); return false; }
+        string login = ReadChecked("Логін: ", ValidLogin);
+        for (int i = 0; i < userCount; i++) if (string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("Логін зайнятий."); return false; }
+        string password = ReadPassword("Пароль: ");
+        if (password.Length < 4) { Console.WriteLine("Пароль закороткий."); return false; }
+        StoreUser(login, ReadChecked("Прізвище та ім’я: ", ValidName), password, "користувач");
+        Console.WriteLine("Користувача створено."); return true;
+    }
+
 }
