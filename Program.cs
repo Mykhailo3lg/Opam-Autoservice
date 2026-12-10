@@ -18,6 +18,7 @@ class Program
         string[] statuses = new string[Capacity];
         int count = 0, nextId = 1;
         InitCategories();
+        InitUsers();
         while (true)
         {
             Console.Clear();
@@ -686,6 +687,46 @@ class Program
             symbols++;
         }
         Console.WriteLine($"Символів: {symbols}; UTF-16 одиниць: {text.Length}; UTF-8 байтів: {Encoding.UTF8.GetByteCount(text)}");
+    }
+
+    const int UserCapacity = 50;
+    static int[] userIds = new int[UserCapacity], hashes = new int[UserCapacity];
+    static string[] logins = new string[UserCapacity], fullNames = new string[UserCapacity], roles = new string[UserCapacity];
+    static bool[] userActive = new bool[UserCapacity];
+    static int userCount = 0, nextUserId = 1, currentUser = -1;
+    // Навчальний відбиток, не криптографічний захист.
+    static int PasswordHash(string password)
+    {
+        int hash = 7;
+        unchecked { foreach (char c in password) hash = hash * 31 + c; }
+        return hash;
+    }
+    static string ReadPassword(string prompt)
+    {
+        Console.Write(prompt); string password = "";
+        while (true)
+        {
+            ConsoleKeyInfo key = Console.ReadKey(true);
+            if (key.Key == ConsoleKey.Enter) { Console.WriteLine(); return password; }
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (password.Length > 0) { password = password.Substring(0, password.Length - 1); Console.Write("\b \b"); }
+            }
+            else if (!char.IsControl(key.KeyChar)) { password += key.KeyChar; Console.Write("*"); }
+        }
+    }
+    static void StoreUser(string login, string name, string password, string role)
+    {
+        userIds[userCount] = nextUserId++; logins[userCount] = login; fullNames[userCount] = name;
+        hashes[userCount] = PasswordHash(password); roles[userCount] = role; userActive[userCount++] = true;
+    }
+    static void InitUsers()
+    {
+        if (userCount != 0) return;
+        Console.WriteLine("Перший запуск: створення адміністратора (логін admin).");
+        string password;
+        do { password = ReadPassword("Задайте навчальний пароль (мін. 4): "); } while (password.Length < 4);
+        StoreUser("admin", "Адміністратор", password, "адміністратор");
     }
 
 }
