@@ -21,9 +21,9 @@ class Program
         while (true)
         {
             Console.Clear();
-            Console.WriteLine("АВТОСЕРВІС — ЛР13. Замовлення на ремонт");
-            Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n0. Вихід");
-            int choice = ReadInt("Вибір: ", 0, 13);
+            Console.WriteLine("АВТОСЕРВІС — ЛР14. Замовлення на ремонт");
+            Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n0. Вихід");
+            int choice = ReadInt("Вибір: ", 0, 14);
             if (choice == 0) break;
             switch (choice)
             {
@@ -36,6 +36,7 @@ class Program
                 case 5: Delete(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count); break;
                 case 12: ShowStats(ids, workCodes, accepted, workCosts, partCosts, count); break;
                 case 13: DirectoryMenu(); break;
+                case 14: EncodingDemo(); break;
                 case 6: PrintGrid(BuildGrid(workCodes, accepted, workCosts, partCosts, count, ReadInt("Рік: ", 2000, 2100), ReadInt("1 — кількість, 2 — сума: ", 1, 2) == 2)); break;
                 case 7: SeedOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 8:
@@ -44,7 +45,7 @@ class Program
                     int month = ReadInt("Місяць (1–12): ", 1, 12);
                     PrintMonthlyTotals(workCodes, accepted, workCosts, partCosts, count, year, month);
                     break;
-                case 9: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №13."); break;
+                case 9: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №14."); break;
             }
             Console.Write("\nEnter — продовжити..."); Console.ReadLine();
         }
@@ -672,6 +673,19 @@ class Program
     static bool Matches(string value, string query, bool prefix)
     {
         return prefix ? value.StartsWith(query, StringComparison.OrdinalIgnoreCase) : value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    static void EncodingDemo()
+    {
+        Console.Write("Рядок: "); string text = Console.ReadLine() ?? "";
+        int symbols = 0;
+        Console.WriteLine("Символ | Unicode | UTF-8 (байти)");
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            Console.WriteLine($"{rune} | U+{rune.Value:X4} ({rune.Value}) | {rune.Utf8SequenceLength}");
+            symbols++;
+        }
+        Console.WriteLine($"Символів: {symbols}; UTF-16 одиниць: {text.Length}; UTF-8 байтів: {Encoding.UTF8.GetByteCount(text)}");
     }
 
 }
