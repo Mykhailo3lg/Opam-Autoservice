@@ -19,6 +19,7 @@ class Program
         int count = 0, nextId = 1;
         InitCategories();
         InitUsers();
+        if (!Authenticate()) return;
         while (true)
         {
             Console.Clear();
@@ -744,6 +745,24 @@ class Program
         if (password.Length < 4) { Console.WriteLine("Пароль закороткий."); return false; }
         StoreUser(login, ReadChecked("Прізвище та ім’я: ", ValidName), password, "користувач");
         Console.WriteLine("Користувача створено."); return true;
+    }
+
+    static int Login()
+    {
+        string login = ReadText("Логін: "); int hash = PasswordHash(ReadPassword("Пароль: "));
+        for (int i = 0; i < userCount; i++)
+            if (userActive[i] && hashes[i] == hash && string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase)) return i;
+        Console.WriteLine("Неправильний логін або пароль."); return -1;
+    }
+    static bool Authenticate()
+    {
+        while (currentUser < 0)
+        {
+            int choice = ReadInt("1 — вхід, 2 — реєстрація, 0 — вихід: ", 0, 2);
+            if (choice == 0) return false;
+            if (choice == 2) Register(); else currentUser = Login();
+        }
+        return true;
     }
 
 }
