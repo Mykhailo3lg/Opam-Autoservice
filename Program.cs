@@ -20,6 +20,7 @@ class Program
         Console.OutputEncoding = Encoding.UTF8;
         Console.WriteLine("Папка даних: " + PathTo(""));
         InitCategories();
+        LoadRecords();
         InitUsers();
         if (!Authenticate()) return;
         while (true)
