@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Globalization;
 using System.Text;
@@ -5,32 +6,34 @@ using System.Text;
 class Program
 {
     const int Capacity = 100;
+    static int[] ids = new int[Capacity];
+    static string[] brands = new string[Capacity];
+    static string[] plates = new string[Capacity];
+    static int[] workCodes = new int[Capacity];
+    static DateTime[] accepted = new DateTime[Capacity];
+    static double[] workCosts = new double[Capacity];
+    static double[] partCosts = new double[Capacity];
+    static string[] statuses = new string[Capacity];
+    static int count = 0, nextId = 1;
     static void Main()
     {
         Console.OutputEncoding = Encoding.UTF8;
-        int[] ids = new int[Capacity];
-        string[] brands = new string[Capacity];
-        string[] plates = new string[Capacity];
-        int[] workCodes = new int[Capacity];
-        DateTime[] accepted = new DateTime[Capacity];
-        double[] workCosts = new double[Capacity];
-        double[] partCosts = new double[Capacity];
-        string[] statuses = new string[Capacity];
-        int count = 0, nextId = 1;
+        Console.WriteLine("Папка даних: " + PathTo(""));
         InitCategories();
         InitUsers();
         if (!Authenticate()) return;
         while (true)
         {
             Console.Clear();
-            Console.WriteLine("АВТОСЕРВІС — ЛР14. Замовлення на ремонт");
+            Console.WriteLine("АВТОСЕРВІС — ЛР15. Замовлення на ремонт");
             Console.WriteLine("Роль: " + roles[currentUser]);
-            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
+            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n17. Зберегти замовлення\n0. Вихід");
             else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n8. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
-            int choice = ReadInt("Вибір: ", 0, 16);
+            int choice = ReadInt("Вибір: ", 0, 17);
             if (choice == 0) break;
             switch (choice)
             {
+                case 17: if (RequireAdmin()) SaveRecords(); break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
@@ -51,7 +54,7 @@ class Program
                     int month = ReadInt("Місяць (1–12): ", 1, 12);
                     PrintMonthlyTotals(workCodes, accepted, workCosts, partCosts, count, year, month);
                     break;
-                case 9: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №14."); break;
+                case 9: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №15."); break;
             }
             Console.Write("\nEnter — продовжити..."); Console.ReadLine();
         }
@@ -791,6 +794,22 @@ class Program
         string first = ReadPassword("Новий пароль: "), second = ReadPassword("Повторіть: ");
         if (first.Length < 4 || first != second) { Console.WriteLine("Паролі не збігаються або закороткі."); return; }
         hashes[currentUser] = PasswordHash(first); Console.WriteLine("Пароль змінено.");
+    }
+
+    static string PathTo(string name) => Path.Combine(AppContext.BaseDirectory, name);
+    static string[] RecordFields(int i) => new string[] { ids[i].ToString(), brands[i], plates[i], workCodes[i].ToString(), accepted[i].ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), workCosts[i].ToString(CultureInfo.InvariantCulture), partCosts[i].ToString(CultureInfo.InvariantCulture), statuses[i] };
+    static bool WriteLines(string name, string[] lines)
+    {
+        try { File.WriteAllLines(PathTo(name), lines, Encoding.UTF8); Console.WriteLine("Збережено: " + PathTo(name)); return true; }
+        catch (UnauthorizedAccessException) { Console.WriteLine("Немає прав доступу."); }
+        catch (IOException e) { Console.WriteLine("Помилка запису: " + e.Message); }
+        return false;
+    }
+    static bool SaveRecords()
+    {
+        string[] lines = new string[count];
+        for (int i = 0; i < count; i++) lines[i] = string.Join(";", RecordFields(i));
+        return WriteLines("records.txt", lines);
     }
 
 }
