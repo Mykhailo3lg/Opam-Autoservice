@@ -27,13 +27,14 @@ class Program
             Console.Clear();
             Console.WriteLine("АВТОСЕРВІС — ЛР15. Замовлення на ремонт");
             Console.WriteLine("Роль: " + roles[currentUser]);
-            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n17. Зберегти замовлення\n0. Вихід");
+            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n17. Зберегти замовлення\n18. Завантажити замовлення\n0. Вихід");
             else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n8. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
-            int choice = ReadInt("Вибір: ", 0, 17);
+            int choice = ReadInt("Вибір: ", 0, 18);
             if (choice == 0) break;
             switch (choice)
             {
                 case 17: if (RequireAdmin()) SaveRecords(); break;
+                case 18: if (RequireAdmin()) LoadRecords(); break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
@@ -810,6 +811,35 @@ class Program
         string[] lines = new string[count];
         for (int i = 0; i < count; i++) lines[i] = string.Join(";", RecordFields(i));
         return WriteLines("records.txt", lines);
+    }
+
+    static string[] ReadLines(string name)
+    {
+        try { return File.ReadAllLines(PathTo(name), Encoding.UTF8); }
+        catch (FileNotFoundException) { Console.WriteLine("Файл ще не існує: " + name); }
+        catch (UnauthorizedAccessException) { Console.WriteLine("Немає прав доступу: " + name); }
+        catch (IOException e) { Console.WriteLine("Помилка читання: " + e.Message); }
+        return null;
+    }
+    static bool ParseRecord(string[] p, out string reason)
+    {
+        reason = "";
+        if (p.Length != 8) { reason = "очікується 8 полів"; return false; }
+        if (!int.TryParse(p[0], out int id) || id < 1 || id == int.MaxValue) { reason = "некоректний номер"; return false; }
+        if (FindIndexById(ids, count, id) >= 0) { reason = "повторний номер"; return false; }
+        if (!ValidName(p[1]) || !ValidPlate(p[2]) || !ValidName(p[7])) { reason = "некоректний текст"; return false; }
+        if (!int.TryParse(p[3], out int code) || FindIndexById(catIds, catCount, code) < 0) { reason = "невідомий вид робіт"; return false; }
+        if (!DateTime.TryParseExact(p[4], "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date) || date.Year < 2000 || date > DateTime.Today) { reason = "некоректна дата"; return false; }
+        if (!double.TryParse(p[5], NumberStyles.Float, CultureInfo.InvariantCulture, out double work) || !double.TryParse(p[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double part) || !(work >= 0 && work <= 1000000 && part >= 0 && part <= 1000000)) { reason = "некоректна вартість"; return false; }
+        if (count == Capacity) { reason = "сховище заповнене"; return false; }
+        ids[count] = id; brands[count] = p[1]; plates[count] = p[2]; workCodes[count] = code; accepted[count] = date; workCosts[count] = work; partCosts[count] = part; statuses[count] = p[7]; count++; nextId = Math.Max(nextId, id + 1); return true;
+    }
+    static void LoadRecords()
+    {
+        string[] lines = ReadLines("records.txt"); if (lines == null) return;
+        count = 0; nextId = 1;
+        for (int i = 0; i < lines.Length; i++) { if (string.IsNullOrWhiteSpace(lines[i])) continue; if (count == Capacity) break; if (!ParseRecord(lines[i].Split(';'), out string reason)) Console.WriteLine($"Рядок {i+1}: {reason}"); }
+        Console.WriteLine($"Завантажено замовлень: {count}");
     }
 
 }
