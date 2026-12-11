@@ -21,21 +21,22 @@ class Program
         Console.WriteLine("Папка даних: " + PathTo(""));
         InitCategories();
         LoadAll();
+        dirty = false;
         InitUsers();
-        if (!Authenticate()) return;
+        if (!Authenticate()) { AskSave(); return; }
         while (true)
         {
             Console.Clear();
             Console.WriteLine("АВТОСЕРВІС — ЛР15. Замовлення на ремонт");
             Console.WriteLine("Роль: " + roles[currentUser]);
-            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n17. Зберегти всі дані\n18. Завантажити всі дані\n0. Вихід");
-            else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n8. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
-            int choice = ReadInt("Вибір: ", 0, 18);
-            if (choice == 0) break;
+            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n17. Додати 6 тестових замовлень\n18. Підсумки за місяць\n20. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n7. Зберегти всі дані\n8. Завантажити всі дані\n0. Вихід");
+            else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n18. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
+            int choice = ReadInt("Вибір: ", 0, 20);
+            if (choice == 0) { AskSave(); break; }
             switch (choice)
             {
-                case 17: if (RequireAdmin()) SaveAll(); break;
-                case 18: if (RequireAdmin()) { LoadAll(); if (currentUser < 0 && !Authenticate()) return; } break;
+                case 7: if (RequireAdmin()) SaveAll(); break;
+                case 8: if (RequireAdmin() && (!dirty || ReadInt("Відкинути незбережені зміни? 1 — так, 0 — ні: ",0,1)==1)) { LoadAll(); dirty=false; if (currentUser < 0 && !Authenticate()) { AskSave(); return; } } break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
@@ -47,16 +48,16 @@ class Program
                 case 13: DirectoryMenu(); break;
                 case 14: EncodingDemo(); break;
                 case 15: ChangePassword(); break;
-                case 16: currentUser = -1; if (!Authenticate()) return; break;
+                case 16: currentUser = -1; if (!Authenticate()) { AskSave(); return; } break;
                 case 6: PrintGrid(BuildGrid(workCodes, accepted, workCosts, partCosts, count, ReadInt("Рік: ", 2000, 2100), ReadInt("1 — кількість, 2 — сума: ", 1, 2) == 2)); break;
-                case 7: SeedOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
-                case 8:
+                case 17: SeedOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
+                case 18:
                     if (count == 0) { Console.WriteLine("Замовлень поки немає."); break; }
                     int year = ReadInt("Рік: ", 2000, 2100);
                     int month = ReadInt("Місяць (1–12): ", 1, 12);
                     PrintMonthlyTotals(workCodes, accepted, workCosts, partCosts, count, year, month);
                     break;
-                case 9: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №15."); break;
+                case 20: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №15."); break;
             }
             Console.Write("\nEnter — продовжити..."); Console.ReadLine();
         }
@@ -81,7 +82,7 @@ class Program
         if (count >= ids.Length) return;
         ids[count] = nextId; brands[count] = brand; plates[count] = plate; codes[count] = code;
         dates[count] = date; works[count] = work; parts[count] = part; statuses[count] = status;
-        count++; nextId++;
+        count++; nextId++; dirty = true;
     }
     static void SeedOrders(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count, ref int nextId)
     {
@@ -499,7 +500,7 @@ class Program
         works[i] = EditMoney("Роботи", works[i]);
         parts[i] = EditMoney("Запчастини", parts[i]);
         statuses[i] = Optional("Статус", statuses[i], ValidName);
-        Console.WriteLine("Запис змінено.");
+        dirty = true; Console.WriteLine("Запис змінено.");
     }
 
     // Зсув усіх полів синхронно; nextId не змінюємо.
@@ -517,7 +518,7 @@ class Program
         count--;
         ids[count] = codes[count] = 0; brands[count] = plates[count] = statuses[count] = "";
         dates[count] = default; works[count] = parts[count] = 0;
-        Console.WriteLine("Видалено.");
+        dirty = true; Console.WriteLine("Видалено.");
     }
 
     static void OrderStats(int[] ids, int[] codes, DateTime[] dates, double[] works, double[] parts, int count, int year, int month, out int number, out double[] totals, out double min, out double max, out int minId, out int maxId, out double mean)
@@ -556,7 +557,7 @@ class Program
         for (int i = 0; i < catCount; i++)
             if (string.Equals(catNames[i], name, StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("Назва вже існує."); return; }
         if (catCount == CatCapacity) { Console.WriteLine("Довідник заповнений."); return; }
-        catIds[catCount] = nextCatId++; catNames[catCount] = name; catActive[catCount] = true; catCount++;
+        catIds[catCount] = nextCatId++; catNames[catCount] = name; catActive[catCount] = true; catCount++; dirty = true;
     }
     static void PrintCategories(bool activeOnly)
     {
@@ -588,7 +589,7 @@ class Program
         PrintCategories(false);
         int i = FindIndexById(catIds, catCount, ReadInt("Код: ", 1, int.MaxValue));
         if (i < 0) { Console.WriteLine("Позиції немає."); return; }
-        catActive[i] = false;
+        catActive[i] = false; dirty = true;
         Console.WriteLine("Позицію вимкнено.");
     }
 
@@ -737,7 +738,7 @@ class Program
     static void StoreUser(string login, string name, string password, string role)
     {
         userIds[userCount] = nextUserId++; logins[userCount] = login; fullNames[userCount] = name;
-        hashes[userCount] = PasswordHash(password); roles[userCount] = role; userActive[userCount++] = true;
+        hashes[userCount] = PasswordHash(password); roles[userCount] = role; userActive[userCount++] = true; dirty = true;
     }
     static void InitUsers()
     {
@@ -795,7 +796,7 @@ class Program
         if (PasswordHash(ReadPassword("Поточний пароль: ")) != hashes[currentUser]) { Console.WriteLine("Неправильний пароль."); return; }
         string first = ReadPassword("Новий пароль: "), second = ReadPassword("Повторіть: ");
         if (first.Length < 4 || first != second) { Console.WriteLine("Паролі не збігаються або закороткі."); return; }
-        hashes[currentUser] = PasswordHash(first); Console.WriteLine("Пароль змінено.");
+        hashes[currentUser] = PasswordHash(first); dirty = true; Console.WriteLine("Пароль змінено.");
     }
 
     static string PathTo(string name) => Path.Combine(AppContext.BaseDirectory, name);
@@ -848,7 +849,7 @@ class Program
         string[] categories = new string[catCount], users = new string[userCount];
         for (int i = 0; i < catCount; i++) categories[i] = $"{catIds[i]};{catNames[i]};{catActive[i]}";
         for (int i = 0; i < userCount; i++) users[i] = $"{userIds[i]};{logins[i]};{fullNames[i]};{hashes[i]};{roles[i]};{userActive[i]}";
-        bool a = WriteLines("categories.txt", categories), b = SaveRecords(), c = WriteLines("users.txt", users); return a && b && c;
+        bool a = WriteLines("categories.txt", categories), b = SaveRecords(), c = WriteLines("users.txt", users); if (a && b && c) dirty = false; return a && b && c;
     }
     static void LoadCategories()
     {
@@ -866,5 +867,8 @@ class Program
         userIds=newIds; hashes=newHashes; logins=newLogins; fullNames=newNames; roles=newRoles; userActive=newActive; userCount=n; nextUserId=next; currentUser=-1;
     }
     static void LoadAll() { LoadCategories(); LoadRecords(); LoadUsers(); }
+
+    static bool dirty;
+    static void AskSave() { if (dirty && ReadInt("Є незбережені зміни. Зберегти? 1 — так, 0 — ні: ",0,1)==1) SaveAll(); }
 
 }
