@@ -20,7 +20,7 @@ class Program
         Console.OutputEncoding = Encoding.UTF8;
         Console.WriteLine("Папка даних: " + PathTo(""));
         InitCategories();
-        LoadRecords();
+        LoadAll();
         InitUsers();
         if (!Authenticate()) return;
         while (true)
@@ -28,14 +28,14 @@ class Program
             Console.Clear();
             Console.WriteLine("АВТОСЕРВІС — ЛР15. Замовлення на ремонт");
             Console.WriteLine("Роль: " + roles[currentUser]);
-            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n17. Зберегти замовлення\n18. Завантажити замовлення\n0. Вихід");
+            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n7. Додати 6 тестових замовлень\n8. Підсумки за місяць\n9. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n17. Зберегти всі дані\n18. Завантажити всі дані\n0. Вихід");
             else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n8. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
             int choice = ReadInt("Вибір: ", 0, 18);
             if (choice == 0) break;
             switch (choice)
             {
-                case 17: if (RequireAdmin()) SaveRecords(); break;
-                case 18: if (RequireAdmin()) LoadRecords(); break;
+                case 17: if (RequireAdmin()) SaveAll(); break;
+                case 18: if (RequireAdmin()) { LoadAll(); if (currentUser < 0 && !Authenticate()) return; } break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
@@ -842,5 +842,29 @@ class Program
         for (int i = 0; i < lines.Length; i++) { if (string.IsNullOrWhiteSpace(lines[i])) continue; if (count == Capacity) break; if (!ParseRecord(lines[i].Split(';'), out string reason)) Console.WriteLine($"Рядок {i+1}: {reason}"); }
         Console.WriteLine($"Завантажено замовлень: {count}");
     }
+
+    static bool SaveAll()
+    {
+        string[] categories = new string[catCount], users = new string[userCount];
+        for (int i = 0; i < catCount; i++) categories[i] = $"{catIds[i]};{catNames[i]};{catActive[i]}";
+        for (int i = 0; i < userCount; i++) users[i] = $"{userIds[i]};{logins[i]};{fullNames[i]};{hashes[i]};{roles[i]};{userActive[i]}";
+        bool a = WriteLines("categories.txt", categories), b = SaveRecords(), c = WriteLines("users.txt", users); return a && b && c;
+    }
+    static void LoadCategories()
+    {
+        string[] lines = ReadLines("categories.txt"); if (lines == null) return;
+        catCount = 0; nextCatId = 1;
+        foreach (string line in lines) { string[] p = line.Split(';'); if (catCount == CatCapacity) break; if (p.Length != 3 || !int.TryParse(p[0], out int id) || id != nextCatId || !ValidName(p[1]) || !bool.TryParse(p[2], out bool active)) continue; bool duplicate = false; for (int j=0;j<catCount;j++) if (string.Equals(catNames[j],p[1],StringComparison.OrdinalIgnoreCase)) duplicate=true; if (duplicate) continue; catIds[catCount]=id; catNames[catCount]=p[1]; catActive[catCount++]=active; nextCatId++; }
+    }
+    static void LoadUsers()
+    {
+        string[] lines = ReadLines("users.txt"); if (lines == null) return;
+        int oldCount = userCount; // Preserve existing accounts if file contains no valid administrator.
+        int[] newIds = new int[UserCapacity], newHashes = new int[UserCapacity]; string[] newLogins = new string[UserCapacity], newNames = new string[UserCapacity], newRoles = new string[UserCapacity]; bool[] newActive = new bool[UserCapacity]; int n=0, next=1; bool admin=false;
+        foreach (string line in lines) { if (n==UserCapacity) break; string[] p=line.Split(';'); if (p.Length!=6 || !int.TryParse(p[0],out int id) || id<1 || id==int.MaxValue || !ValidLogin(p[1]) || !ValidName(p[2]) || !int.TryParse(p[3],out int hash) || (p[4]!="адміністратор" && p[4]!="користувач") || !bool.TryParse(p[5],out bool active)) continue; bool duplicate=false; for(int j=0;j<n;j++) if(newIds[j]==id || string.Equals(newLogins[j],p[1],StringComparison.OrdinalIgnoreCase)) duplicate=true; if(duplicate) continue; newIds[n]=id; newLogins[n]=p[1]; newNames[n]=p[2]; newHashes[n]=hash; newRoles[n]=p[4]; newActive[n++]=active; next=Math.Max(next,id+1); if(active && p[4]=="адміністратор") admin=true; }
+        if (!admin) { Console.WriteLine("Немає активного адміністратора; користувачів не замінено."); return; }
+        userIds=newIds; hashes=newHashes; logins=newLogins; fullNames=newNames; roles=newRoles; userActive=newActive; userCount=n; nextUserId=next; currentUser=-1;
+    }
+    static void LoadAll() { LoadCategories(); LoadRecords(); LoadUsers(); }
 
 }
