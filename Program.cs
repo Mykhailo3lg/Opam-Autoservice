@@ -37,7 +37,7 @@ class Program
             {
                 case 7: if (RequireAdmin()) SaveAll(); break;
                 case 8: if (RequireAdmin() && (!dirty || ReadInt("Відкинути незбережені зміни? 1 — так, 0 — ні: ",0,1)==1)) { LoadAll(); dirty=false; if (currentUser < 0 && !Authenticate()) { AskSave(); return; } } break;
-                case 9: if (RequireAdmin()) ExportCsv(); break;
+                case 9: if (RequireAdmin()) { if (ReadInt("1 — експорт, 2 — імпорт: ",1,2)==1) ExportCsv(); else ImportCsv(); } break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
@@ -883,6 +883,24 @@ class Program
         string[] lines = new string[count+1]; lines[0] = "Номер;Марка;Держномер;Код виду;Дата;Роботи;Запчастини;Статус";
         for (int i=0;i<count;i++) { string[] p=RecordFields(i); for(int j=0;j<p.Length;j++) p[j]=Escape(p[j]); lines[i+1]=string.Join(Separator,p); }
         WriteLines("records.csv",lines);
+    }
+
+    // Розбір одного рядка CSV з подвоєними лапками.
+    static string[] SplitCsv(string line)
+    {
+        string[] fields = new string[8]; int n=0; bool quoted=false, closed=false; StringBuilder field=new StringBuilder();
+        for(int i=0;i<line.Length;i++) { char c=line[i]; if(quoted) { if(c=='"') { if(i+1<line.Length && line[i+1]=='"') { field.Append('"'); i++; } else { quoted=false; closed=true; } } else field.Append(c); }
+            else if(c==Separator[0]) { if(n>=7) return new string[0]; fields[n++]=field.ToString(); field.Clear(); closed=false; }
+            else if(c=='"' && field.Length==0 && !closed) quoted=true;
+            else if(closed || c=='"') return new string[0]; else field.Append(c); }
+        if(quoted || n!=7) return new string[0]; fields[n]=field.ToString(); return fields;
+    }
+    static void ImportCsv()
+    {
+        string[] lines=ReadLines("records.csv"); if(lines==null) return;
+        int read=0, good=0, bad=0;
+        for(int i=0;i<lines.Length;i++) { if(string.IsNullOrWhiteSpace(lines[i])) continue; string[] p=SplitCsv(lines[i]); if(i==0 && p.Length==8 && p[0]=="Номер") continue; read++; if(ParseRecord(p,out string reason)) { good++; dirty=true; } else { bad++; Console.WriteLine($"Рядок {i+1}: {reason}"); } }
+        Console.WriteLine($"Прочитано: {read}; прийнято: {good}; відкинуто: {bad}");
     }
 
 }
