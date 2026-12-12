@@ -898,9 +898,9 @@ class Program
     static void ImportCsv()
     {
         string[] lines=ReadLines("records.csv"); if(lines==null) return;
-        int read=0, good=0, bad=0;
-        for(int i=0;i<lines.Length;i++) { if(string.IsNullOrWhiteSpace(lines[i])) continue; string[] p=SplitCsv(lines[i]); if(i==0 && p.Length==8 && p[0]=="Номер") continue; read++; if(ParseRecord(p,out string reason)) { good++; dirty=true; } else { bad++; Console.WriteLine($"Рядок {i+1}: {reason}"); } }
-        Console.WriteLine($"Прочитано: {read}; прийнято: {good}; відкинуто: {bad}");
+        int read=0, good=0, bad=0, overflow=0;
+        for(int i=0;i<lines.Length;i++) { if(string.IsNullOrWhiteSpace(lines[i])) continue; string[] p=SplitCsv(lines[i]); if(i==0 && p.Length==8 && p[0]=="Номер") continue; read++; if(count==Capacity) { overflow++; bad++; Console.WriteLine($"Рядок {i+1}: сховище заповнене"); continue; } if(ParseRecord(p,out string reason)) { good++; dirty=true; } else { bad++; Console.WriteLine($"Рядок {i+1}: {reason}"); } }
+        Console.WriteLine($"Прочитано: {read}; прийнято: {good}; відкинуто: {bad}; понад місткість: {overflow}");
     }
 
 }
