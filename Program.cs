@@ -37,7 +37,7 @@ class Program
             {
                 case 7: if (RequireAdmin()) SaveAll(); break;
                 case 8: if (RequireAdmin() && (!dirty || ReadInt("Відкинути незбережені зміни? 1 — так, 0 — ні: ",0,1)==1)) { LoadAll(); dirty=false; if (currentUser < 0 && !Authenticate()) { AskSave(); return; } } break;
-                case 9: if (RequireAdmin()) { if (ReadInt("1 — експорт, 2 — імпорт: ",1,2)==1) ExportCsv(); else ImportCsv(); } break;
+                case 9: if (RequireAdmin()) { int csvChoice=ReadInt("1 — експорт, 2 — імпорт, 3 — приклад лапок: ",1,3); if (csvChoice==1) ExportCsv(); else if(csvChoice==2) ImportCsv(); else Console.WriteLine(Escape("Деталь; \"приклад\"")); } break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
@@ -806,7 +806,8 @@ class Program
     {
         try { File.WriteAllLines(PathTo(name), lines, Encoding.UTF8); Console.WriteLine("Збережено: " + PathTo(name)); return true; }
         catch (UnauthorizedAccessException) { Console.WriteLine("Немає прав доступу."); }
-        catch (IOException e) { Console.WriteLine("Помилка запису: " + e.Message); }
+        catch (DirectoryNotFoundException) { Console.WriteLine("Папку не знайдено."); }
+        catch (IOException e) { Console.WriteLine("Помилка запису (можливо, файл відкритий в Excel): " + e.Message); }
         return false;
     }
     static bool SaveRecords()
@@ -821,7 +822,8 @@ class Program
         try { return File.ReadAllLines(PathTo(name), Encoding.UTF8); }
         catch (FileNotFoundException) { Console.WriteLine("Файл ще не існує: " + name); }
         catch (UnauthorizedAccessException) { Console.WriteLine("Немає прав доступу: " + name); }
-        catch (IOException e) { Console.WriteLine("Помилка читання: " + e.Message); }
+        catch (DirectoryNotFoundException) { Console.WriteLine("Папку не знайдено."); }
+        catch (IOException e) { Console.WriteLine("Помилка читання (можливо, файл зайнятий): " + e.Message); }
         return null;
     }
     static bool ParseRecord(string[] p, out string reason)
