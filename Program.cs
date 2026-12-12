@@ -27,9 +27,9 @@ class Program
         while (true)
         {
             Console.Clear();
-            Console.WriteLine("АВТОСЕРВІС — ЛР15. Замовлення на ремонт");
+            Console.WriteLine("АВТОСЕРВІС — ЛР16. Замовлення на ремонт");
             Console.WriteLine("Роль: " + roles[currentUser]);
-            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n17. Додати 6 тестових замовлень\n18. Підсумки за місяць\n20. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n7. Зберегти всі дані\n8. Завантажити всі дані\n0. Вихід");
+            if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n17. Додати 6 тестових замовлень\n18. Підсумки за місяць\n20. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n7. Зберегти всі дані\n8. Завантажити всі дані\n9. CSV\n0. Вихід");
             else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n18. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
             int choice = ReadInt("Вибір: ", 0, 20);
             if (choice == 0) { AskSave(); break; }
@@ -37,6 +37,7 @@ class Program
             {
                 case 7: if (RequireAdmin()) SaveAll(); break;
                 case 8: if (RequireAdmin() && (!dirty || ReadInt("Відкинути незбережені зміни? 1 — так, 0 — ні: ",0,1)==1)) { LoadAll(); dirty=false; if (currentUser < 0 && !Authenticate()) { AskSave(); return; } } break;
+                case 9: if (RequireAdmin()) ExportCsv(); break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
                 case 10: Legacy8(); break;
@@ -57,7 +58,7 @@ class Program
                     int month = ReadInt("Місяць (1–12): ", 1, 12);
                     PrintMonthlyTotals(workCodes, accepted, workCosts, partCosts, count, year, month);
                     break;
-                case 20: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №15."); break;
+                case 20: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №16."); break;
             }
             Console.Write("\nEnter — продовжити..."); Console.ReadLine();
         }
@@ -870,5 +871,18 @@ class Program
 
     static bool dirty;
     static void AskSave() { if (dirty && ReadInt("Є незбережені зміни. Зберегти? 1 — так, 0 — ні: ",0,1)==1) SaveAll(); }
+
+    const string Separator = ";";
+    static string Escape(string value)
+    {
+        if (value.Contains(Separator) || value.Contains("\"") || value.Contains("\n") || value.Contains("\r")) return "\"" + value.Replace("\"", "\"\"") + "\"";
+        return value;
+    }
+    static void ExportCsv()
+    {
+        string[] lines = new string[count+1]; lines[0] = "Номер;Марка;Держномер;Код виду;Дата;Роботи;Запчастини;Статус";
+        for (int i=0;i<count;i++) { string[] p=RecordFields(i); for(int j=0;j<p.Length;j++) p[j]=Escape(p[j]); lines[i+1]=string.Join(Separator,p); }
+        WriteLines("records.csv",lines);
+    }
 
 }
