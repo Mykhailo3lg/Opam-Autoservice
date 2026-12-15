@@ -27,7 +27,7 @@ class Program
         while (true)
         {
             Console.Clear();
-            Console.WriteLine("АВТОСЕРВІС — ЛР16. Замовлення на ремонт");
+            Console.WriteLine("АВТОСЕРВІС — ЛР17. Замовлення на ремонт");
             Console.WriteLine("Роль: " + roles[currentUser]);
             if (IsAdmin()) Console.WriteLine("1. Показати всі замовлення\n2. Додати замовлення\n3. Пошук\n4. Змінити\n5. Видалити\n6. Зведена таблиця\n17. Додати 6 тестових замовлень\n18. Підсумки за місяць\n20. Про програму\n10. ЛР7–8\n11. ЛР9\n12. Статистика\n13. Довідник\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n7. Зберегти всі дані\n8. Завантажити всі дані\n9. CSV\n0. Вихід");
             else Console.WriteLine("1. Перегляд\n3. Пошук\n6. Зведена таблиця\n18. Підсумки\n12. Статистика\n14. Коди символів\n15. Змінити пароль\n16. Вийти з акаунта\n0. Вихід");
@@ -58,7 +58,8 @@ class Program
                     int month = ReadInt("Місяць (1–12): ", 1, 12);
                     PrintMonthlyTotals(workCodes, accepted, workCosts, partCosts, count, year, month);
                     break;
-                case 20: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №16."); break;
+                case 20: Console.WriteLine("Бушко Михайло, КН-21. Тема №4 — Автосервіс. Лабораторна №17."); break;
+                default: Console.WriteLine("Немає такого пункту меню."); break;
             }
             Console.Write("\nEnter — продовжити..."); Console.ReadLine();
         }
@@ -606,6 +607,9 @@ class Program
     }
     static int ChooseCategory()
     {
+        bool any = false;
+        for (int i = 0; i < catCount; i++) if (catActive[i]) any = true;
+        if (!any) { Console.WriteLine("Немає активних видів робіт; замовлення не додано."); return 0; }
         PrintCategories(true);
         while (true)
         {
