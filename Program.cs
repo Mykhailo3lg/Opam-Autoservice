@@ -903,10 +903,23 @@ class Program
     static void ImportCsv()
     {
         string[] lines=ReadLines("records.csv"); if(lines==null) return;
-        if (ReadInt("1 — додати, 2 — замінити: ",1,2)==2) { count=0; nextId=1; dirty=true; }
+        bool replace = ReadInt("1 — додати, 2 — замінити: ",1,2)==2;
+        int oldCount=count, oldNext=nextId; bool oldDirty=dirty;
+        int[] oldIds=(int[])ids.Clone(), oldCodes=(int[])workCodes.Clone();
+        string[] oldBrands=(string[])brands.Clone(), oldPlates=(string[])plates.Clone(), oldStatuses=(string[])statuses.Clone();
+        DateTime[] oldDates=(DateTime[])accepted.Clone();
+        double[] oldWorks=(double[])workCosts.Clone(), oldParts=(double[])partCosts.Clone();
+        if (replace) { count=0; nextId=1; }
         int read=0, good=0, bad=0, overflow=0;
         for(int i=0;i<lines.Length;i++) { if(string.IsNullOrWhiteSpace(lines[i])) continue; string[] p=SplitCsv(lines[i]); if(i==0 && p.Length==8 && p[0]=="Номер") continue; read++; if(count==Capacity) { overflow++; bad++; Console.WriteLine($"Рядок {i+1}: сховище заповнене"); continue; } if(ParseRecord(p,out string reason)) { good++; dirty=true; } else { bad++; Console.WriteLine($"Рядок {i+1}: {reason}"); } }
         Console.WriteLine($"Прочитано: {read}; прийнято: {good}; відкинуто: {bad}; понад місткість: {overflow}");
+        if (replace && (good == 0 || bad > 0))
+        {
+            ids=oldIds; workCodes=oldCodes; brands=oldBrands; plates=oldPlates; statuses=oldStatuses;
+            accepted=oldDates; workCosts=oldWorks; partCosts=oldParts;
+            count=oldCount; nextId=oldNext; dirty=oldDirty;
+            Console.WriteLine("Заміну скасовано; попередні замовлення збережено.");
+        }
     }
 
 }
