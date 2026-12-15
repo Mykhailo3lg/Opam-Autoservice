@@ -66,7 +66,7 @@ class Program
     static void AddOrder(int[] ids, string[] brands, string[] plates, int[] codes, DateTime[] dates, double[] works, double[] parts, string[] statuses, ref int count, ref int nextId)
     {
         if (!RequireAdmin()) return;
-        if (count >= ids.Length) { Console.WriteLine("Сховище заповнене (100 замовлень)."); return; }
+        if (count >= ids.Length) { Console.WriteLine($"Сховище заповнене ({ids.Length} замовлень)."); return; }
         string brand = ReadChecked("Марка автомобіля: ", ValidName);
         string plate = ReadChecked("Державний номер: ", ValidPlate);
         int code = ChooseCategory();
@@ -842,6 +842,9 @@ class Program
     static void LoadRecords()
     {
         string[] lines = ReadLines("records.txt"); if (lines == null) return;
+        int nonEmpty = 0;
+        foreach (string line in lines) if (!string.IsNullOrWhiteSpace(line)) nonEmpty++;
+        if (nonEmpty > Capacity) { Console.WriteLine("Файл перевищує місткість; замовлення не замінено."); return; }
         count = 0; nextId = 1;
         for (int i = 0; i < lines.Length; i++) { if (string.IsNullOrWhiteSpace(lines[i])) continue; if (count == Capacity) break; if (!ParseRecord(lines[i].Split(';'), out string reason)) Console.WriteLine($"Рядок {i+1}: {reason}"); }
         Console.WriteLine($"Завантажено замовлень: {count}");
