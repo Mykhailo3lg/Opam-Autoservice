@@ -36,7 +36,7 @@ class Program
             switch (choice)
             {
                 case 7: if (RequireAdmin()) SaveAll(); break;
-                case 8: if (RequireAdmin() && (!dirty || ReadInt("Відкинути незбережені зміни? 1 — так, 0 — ні: ",0,1)==1)) { LoadAll(); dirty=false; if (currentUser < 0 && !Authenticate()) { AskSave(); return; } } break;
+                case 8: if (RequireAdmin() && (!dirty || ReadInt("Відкинути незбережені зміни? 1 — так, 0 — ні: ",0,1)==1)) { LoadAll(); if (!recordsLoadFailed && !usersLoadFailed) dirty=false; if (currentUser < 0 && !Authenticate()) { AskSave(); return; } } break;
                 case 9: if (RequireAdmin()) { int csvChoice=ReadInt("1 — експорт, 2 — імпорт, 3 — приклад лапок: ",1,3); if (csvChoice==1) ExportCsv(); else if(csvChoice==2) ImportCsv(); else Console.WriteLine(Escape("Деталь; \"приклад\"")); } break;
                 case 1: PrintOrders(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, count); break;
                 case 2: AddOrder(ids, brands, plates, workCodes, accepted, workCosts, partCosts, statuses, ref count, ref nextId); break;
@@ -841,12 +841,15 @@ class Program
         if (count == Capacity) { reason = "сховище заповнене"; return false; }
         ids[count] = id; brands[count] = p[1]; plates[count] = p[2]; workCodes[count] = code; accepted[count] = date; workCosts[count] = work; partCosts[count] = part; statuses[count] = p[7]; count++; nextId = Math.Max(nextId, id + 1); return true;
     }
+    static bool recordsLoadFailed;
     static void LoadRecords()
     {
-        string[] lines = ReadLines("records.txt"); if (lines == null) return;
+        recordsLoadFailed=false;
+        string[] lines = ReadLines("records.txt");
+        if (lines == null) { recordsLoadFailed=File.Exists(PathTo("records.txt")); return; }
         int nonEmpty = 0;
         foreach (string line in lines) if (!string.IsNullOrWhiteSpace(line)) nonEmpty++;
-        if (nonEmpty > Capacity) { Console.WriteLine("Файл перевищує місткість; замовлення не замінено."); return; }
+        if (nonEmpty > Capacity) { recordsLoadFailed=true; Console.WriteLine("Файл перевищує місткість; замовлення не замінено."); return; }
         count = 0; nextId = 1;
         for (int i = 0; i < lines.Length; i++) { if (string.IsNullOrWhiteSpace(lines[i])) continue; if (count == Capacity) break; if (!ParseRecord(lines[i].Split(';'), out string reason)) Console.WriteLine($"Рядок {i+1}: {reason}"); }
         Console.WriteLine($"Завантажено замовлень: {count}");
@@ -854,6 +857,7 @@ class Program
 
     static bool SaveAll()
     {
+        if (recordsLoadFailed || usersLoadFailed) { Console.WriteLine("Збереження заблоковано: спочатку відновіть файли та повторіть завантаження."); return false; }
         string[] categories = new string[catCount], users = new string[userCount];
         for (int i = 0; i < catCount; i++) categories[i] = $"{catIds[i]};{catNames[i]};{catActive[i]}";
         for (int i = 0; i < userCount; i++) users[i] = $"{userIds[i]};{logins[i]};{fullNames[i]};{hashes[i]};{roles[i]};{userActive[i]}";
