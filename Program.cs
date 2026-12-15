@@ -22,7 +22,7 @@ class Program
         InitCategories();
         LoadAll();
         dirty = false;
-        InitUsers();
+        if (!InitUsers()) return;
         if (!Authenticate()) { AskSave(); return; }
         while (true)
         {
@@ -741,13 +741,15 @@ class Program
         userIds[userCount] = nextUserId++; logins[userCount] = login; fullNames[userCount] = name;
         hashes[userCount] = PasswordHash(password); roles[userCount] = role; userActive[userCount++] = true; dirty = true;
     }
-    static void InitUsers()
+    static bool InitUsers()
     {
-        if (userCount != 0) return;
+        if (userCount != 0) return true;
+        if (usersLoadFailed) { Console.WriteLine("Відновіть файл users.txt перед запуском."); return false; }
         Console.WriteLine("Перший запуск: створення адміністратора (логін admin).");
         string password;
         do { password = ReadPassword("Задайте навчальний пароль (мін. 4): "); } while (password.Length < 4);
         StoreUser("admin", "Адміністратор", password, "адміністратор");
+        return true;
     }
 
     static bool ValidLogin(string login)
@@ -863,13 +865,19 @@ class Program
         catCount = 0; nextCatId = 1;
         foreach (string line in lines) { string[] p = line.Split(';'); if (catCount == CatCapacity) break; if (p.Length != 3 || !int.TryParse(p[0], out int id) || id != nextCatId || !ValidName(p[1]) || !bool.TryParse(p[2], out bool active)) continue; bool duplicate = false; for (int j=0;j<catCount;j++) if (string.Equals(catNames[j],p[1],StringComparison.OrdinalIgnoreCase)) duplicate=true; if (duplicate) continue; catIds[catCount]=id; catNames[catCount]=p[1]; catActive[catCount++]=active; nextCatId++; }
     }
+    static bool usersLoadFailed;
     static void LoadUsers()
     {
-        string[] lines = ReadLines("users.txt"); if (lines == null) return;
-        int oldCount = userCount; // Preserve existing accounts if file contains no valid administrator.
+        usersLoadFailed = false;
+        string[] lines;
+        try { lines = File.ReadAllLines(PathTo("users.txt"), Encoding.UTF8); }
+        catch (FileNotFoundException) { return; }
+        catch (UnauthorizedAccessException) { usersLoadFailed=true; Console.WriteLine("Немає доступу до users.txt."); return; }
+        catch (IOException) { usersLoadFailed=true; Console.WriteLine("Не вдалося прочитати users.txt."); return; }
+        // Preserve existing accounts if file contains no valid administrator.
         int[] newIds = new int[UserCapacity], newHashes = new int[UserCapacity]; string[] newLogins = new string[UserCapacity], newNames = new string[UserCapacity], newRoles = new string[UserCapacity]; bool[] newActive = new bool[UserCapacity]; int n=0, next=1; bool admin=false;
         foreach (string line in lines) { if (n==UserCapacity) break; string[] p=line.Split(';'); if (p.Length!=6 || !int.TryParse(p[0],out int id) || id<1 || id==int.MaxValue || !ValidLogin(p[1]) || !ValidName(p[2]) || !int.TryParse(p[3],out int hash) || (p[4]!="адміністратор" && p[4]!="користувач") || !bool.TryParse(p[5],out bool active)) continue; bool duplicate=false; for(int j=0;j<n;j++) if(newIds[j]==id || string.Equals(newLogins[j],p[1],StringComparison.OrdinalIgnoreCase)) duplicate=true; if(duplicate) continue; newIds[n]=id; newLogins[n]=p[1]; newNames[n]=p[2]; newHashes[n]=hash; newRoles[n]=p[4]; newActive[n++]=active; next=Math.Max(next,id+1); if(active && p[4]=="адміністратор") admin=true; }
-        if (!admin) { Console.WriteLine("Немає активного адміністратора; користувачів не замінено."); return; }
+        if (!admin) { usersLoadFailed=true; Console.WriteLine("Немає активного адміністратора; користувачів не замінено."); return; }
         userIds=newIds; hashes=newHashes; logins=newLogins; fullNames=newNames; roles=newRoles; userActive=newActive; userCount=n; nextUserId=next; currentUser=-1;
     }
     static void LoadAll() { LoadCategories(); LoadRecords(); LoadUsers(); }
